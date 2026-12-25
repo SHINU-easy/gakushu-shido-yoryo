@@ -4,7 +4,7 @@
         python3 .github/tenken.py <リポジトリ> --fix    改行と数式を直してから点検する（何度動かしてもよい）
         --go <ファイル> を付けると、そのファイルに書いた語が載っていないかも調べる（1行に1つの正規表現。「?」で始まる行は「見る」に入る）
   - 「直す」が0件なら公開してよい。「見る」は人が見て決める。終わりの値は「直す」があれば1。
-  - 調べること：①改行 ②数式 ③画面に残る記号・崩れた表 ④リンク ⑤前置き ⑥パソコンの中の保存場所・メールアドレス ⑦項目一覧のCSV ⑧READMEのファイル数 ⑨ファイルの大きさ・名前
+  - 調べること：①改行 ②数式 ③画面に残る記号・崩れた表 ④リンク ⑤前置き ⑥パソコンの中の保存場所・メールアドレス ⑦項目一覧のCSV ⑧READMEのファイル数 ⑨ファイルの大きさ・名前 ⑩AI用まとめ版が元のmdと合うか
   - 本文が原典と合っているか、図の説明が正しいかは、この点検では分からない。
   - GitHubに送るたびに .github/workflows/tenken.yml が自動で動かす。
 必要：pip install markdown-it-py cmarkgfm pyyaml
@@ -69,6 +69,7 @@ def main(repo,fix):
     os.chdir(repo); FIX=[];SEE=[]; add=lambda A,k,f,s='':A.append((k,f,str(s).strip()[:110]))
     files=[f for f in subprocess.run(['git','-c','core.quotepath=off','ls-files','-co','--exclude-standard'],capture_output=True,text=True).stdout.split('\n') if f and os.path.exists(f)]
     mds=[f for f in files if f.endswith('.md')]; TX={}; changed=0
+    MT=[f for f in mds if f.startswith('98_')]; mds=[f for f in mds if not f.startswith('98_')]  # まとめ版は、元のmdと同じかだけを調べる
     for f in mds:
         b=open(f,'rb').read()
         if b'\r' in b: add(FIX,'改行コードがCRLF',f)
@@ -141,6 +142,18 @@ def main(repo,fix):
             elif not r.get('PDFのページ（この行の始まり）'): old['（行のページが空）'+r['出典ファイル']]+=1
         for g,n in old.items(): add(FIX,'項目一覧のCSVが古い（作り直す）',g,f'{n}行')
         print('項目一覧',len(R),'行')
+    # AI用まとめ版
+    if MT:
+        sys.dont_write_bytecode=True; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import matome
+        mt=matome.build('.')
+        for x in matome.check('.',mt)[0]: add(FIX,'まとめ版の照合で違いが出た',*map(str,x))
+        for f in MT:
+            n=os.path.basename(f)
+            if n not in mt: add(FIX,'まとめ版に余分なファイルがある',f)
+            elif open(f,encoding='utf-8',newline='').read()!=mt[n]: add(FIX,'まとめ版が古い（.github/matome.py で作り直す）',f)
+        for n in mt:
+            if '98_AI用まとめ版/'+n not in MT: add(FIX,'まとめ版のファイルがない（.github/matome.py で作り直す）',n)
+        print('まとめ版',len(MT),'ファイル')
     m=re.findall(r'計(\d+)ファイル',TX.get('README.md',''))
     if m and int(m[-1])!=len(files): add(FIX,'READMEの最後の「計○ファイル」が違う','README.md',f'{m[-1]} → {len(files)}')
     seen=collections.defaultdict(list)
