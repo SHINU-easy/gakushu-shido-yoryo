@@ -1,0 +1,29 @@
+# ファイルが送られるたびに、改行・数式・リンクなどを点検する（内容は .github/tenken.py）
+name: 点検
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tenken:
+    name: 改行・数式・リンクなどの点検
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install -q markdown-it-py==4.3.0 cmarkgfm==2025.10.22 pyyaml==6.0.3
+      - name: 点検
+        run: |
+          set +e
+          python3 .github/tenken.py . > "$RUNNER_TEMP/kekka.txt" 2>&1
+          r=$?
+          cat "$RUNNER_TEMP/kekka.txt"
+          { echo '### 点検の結果'; echo '~~~text'; cat "$RUNNER_TEMP/kekka.txt"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $r
