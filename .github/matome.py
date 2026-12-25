@@ -33,7 +33,7 @@ def plan(repo):
     for s,c in SHO2CHU.items():
         q=[x for x in G.get(('02_中学校',c,'1'),[])+G.get(('02_中学校',c,'3'),[]) if os.path.basename(x).startswith(('小学校・中学校学習指導要領Q＆A_','学習評価の在り方ハンドブック_小・中学校編'))]
         for x in q: G.setdefault(('01_小学校',s,kind(os.path.basename(x))),[]).append(x)
-    order=lambda x:(0 if re.match(r'[^/]*学習指導要領_|幼稚園教育要領_',x.split('/')[-1]) else 2 if 'Q＆A' in x else 1, 0 if '_共通_' in x else 1)
+    order=lambda x:(0 if re.match(r'[^/_]*学習指導要領_|[^/_]*教育要領_',x.split('/')[-1]) else 2 if 'Q＆A' in x else 1, 0 if '_共通_' in x else 1)
     return {k:sorted(v,key=order) for k,v in sorted(G.items())}
 def name(k): return re.sub(r'^\d+_','',k[0])+('_'+k[1] if k[1] else '')+f'_{k[2]}_'+SHU[k[2]]+'.md'
 def val(h,k):
